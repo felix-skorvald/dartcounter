@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   NUMBER_ORDER,
   RINGS,
@@ -10,6 +9,7 @@ import {
   annularSectorPath,
 } from '@/lib/dartboard-geometry';
 import type { Dart } from '@/lib/scoring';
+import { useGameStore } from '@/store/gameStore';
 
 const R = 100; // board radius in SVG units
 const WEDGE = 18;
@@ -52,8 +52,14 @@ function buildSegments(): Segment[] {
 
 const SEGMENTS = buildSegments();
 
-export function Dartboard({ onThrow }: { onThrow: (d: Dart) => void }) {
-  const [marker, setMarker] = useState<{ x: number; y: number } | null>(null);
+export function Dartboard({
+  onThrow,
+}: {
+  onThrow: (d: Dart, marker?: { x: number; y: number }) => void;
+}) {
+  // Markers live in the store alongside the turn's darts, so they clear when
+  // the turn is confirmed and pop when a dart is undone.
+  const markers = useGameStore((s) => s.currentTurnMarkers);
 
   function handlePointer(e: React.PointerEvent<SVGSVGElement>) {
     const svg = e.currentTarget;
@@ -64,8 +70,7 @@ export function Dartboard({ onThrow }: { onThrow: (d: Dart) => void }) {
     const { r, angle } = pointToPolar(x, y);
     const dart = getDart(r / R, angle);
     if (!dart) return; // outside the board: ignore
-    setMarker({ x, y });
-    onThrow(dart);
+    onThrow(dart, { x, y });
   }
 
   return (
@@ -100,16 +105,23 @@ export function Dartboard({ onThrow }: { onThrow: (d: Dart) => void }) {
             </text>
           );
         })}
-        {marker && (
-          <circle cx={marker.x} cy={marker.y} r={3} fill="#fde047" stroke="#000" strokeWidth={0.8} />
+        {markers.map((m, i) =>
+          m ? (
+            <circle
+              key={i}
+              cx={m.x}
+              cy={m.y}
+              r={3}
+              fill="#fde047"
+              stroke="#000"
+              strokeWidth={0.8}
+            />
+          ) : null,
         )}
       </svg>
       <button
         type="button"
-        onClick={() => {
-          setMarker(null);
-          onThrow({ base: 0, multiplier: 1, label: 'Miss' });
-        }}
+        onClick={() => onThrow({ base: 0, multiplier: 1, label: 'Miss' })}
         className="rounded-lg bg-gray-700 px-6 py-2 text-white"
       >
         Miss / 0

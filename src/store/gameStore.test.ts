@@ -40,6 +40,18 @@ describe('gameStore', () => {
     expect(useGameStore.getState().currentTurnDarts).toHaveLength(3);
   });
 
+  it('tracks markers alongside darts and clears them on turn confirm', () => {
+    start();
+    const { throwDart, undoDart, nextPlayer } = useGameStore.getState();
+    throwDart(triple(20), { x: 1, y: 2 });
+    throwDart({ base: 0, multiplier: 1, label: 'Miss' }); // miss: no marker
+    expect(useGameStore.getState().currentTurnMarkers).toEqual([{ x: 1, y: 2 }, null]);
+    undoDart();
+    expect(useGameStore.getState().currentTurnMarkers).toEqual([{ x: 1, y: 2 }]);
+    nextPlayer();
+    expect(useGameStore.getState().currentTurnMarkers).toHaveLength(0);
+  });
+
   it('nextPlayer applies the score and advances', () => {
     start();
     const { throwDart, nextPlayer } = useGameStore.getState();

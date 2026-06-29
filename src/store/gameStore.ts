@@ -11,6 +11,11 @@ export interface Player {
   startScore: number;
 }
 
+/** Position of a dart marker on the board, in SVG viewBox units. null = a
+ *  dart with no board position (a miss). Kept index-aligned with
+ *  currentTurnDarts so undo stays in sync. */
+export type Marker = { x: number; y: number } | null;
+
 export interface GameState {
   phase: Phase;
   gameType: GameType;
@@ -18,9 +23,10 @@ export interface GameState {
   players: Player[];
   currentPlayerIndex: number;
   currentTurnDarts: Dart[];
+  currentTurnMarkers: Marker[];
   winnerIndex: number | null;
   startGame: (gameType: GameType, rules: Rules, names: string[]) => void;
-  throwDart: (dart: Dart) => void;
+  throwDart: (dart: Dart, marker?: Marker) => void;
   undoDart: () => void;
   nextPlayer: () => void;
   resetGame: () => void;
@@ -34,6 +40,7 @@ const initial = {
   players: [] as Player[],
   currentPlayerIndex: 0,
   currentTurnDarts: [] as Dart[],
+  currentTurnMarkers: [] as Marker[],
   winnerIndex: null as number | null,
 };
 
@@ -54,17 +61,24 @@ export const useGameStore = create<GameState>()(
           })),
           currentPlayerIndex: 0,
           currentTurnDarts: [],
+          currentTurnMarkers: [],
           winnerIndex: null,
         }),
 
-      throwDart: (dart) => {
-        const { currentTurnDarts } = get();
+      throwDart: (dart, marker = null) => {
+        const { currentTurnDarts, currentTurnMarkers } = get();
         if (currentTurnDarts.length >= 3) return;
-        set({ currentTurnDarts: [...currentTurnDarts, dart] });
+        set({
+          currentTurnDarts: [...currentTurnDarts, dart],
+          currentTurnMarkers: [...currentTurnMarkers, marker],
+        });
       },
 
       undoDart: () =>
-        set((s) => ({ currentTurnDarts: s.currentTurnDarts.slice(0, -1) })),
+        set((s) => ({
+          currentTurnDarts: s.currentTurnDarts.slice(0, -1),
+          currentTurnMarkers: s.currentTurnMarkers.slice(0, -1),
+        })),
 
       nextPlayer: () => {
         const { players, currentPlayerIndex, currentTurnDarts, rules } = get();
@@ -80,6 +94,7 @@ export const useGameStore = create<GameState>()(
             winnerIndex: currentPlayerIndex,
             phase: 'won',
             currentTurnDarts: [],
+            currentTurnMarkers: [],
           });
           return;
         }
@@ -95,6 +110,7 @@ export const useGameStore = create<GameState>()(
           players: players2,
           currentPlayerIndex: (currentPlayerIndex + 1) % players.length,
           currentTurnDarts: [],
+          currentTurnMarkers: [],
         });
       },
 
@@ -106,6 +122,7 @@ export const useGameStore = create<GameState>()(
           players: s.players.map((p) => ({ ...p, score: p.startScore })),
           currentPlayerIndex: 0,
           currentTurnDarts: [],
+          currentTurnMarkers: [],
           winnerIndex: null,
         })),
     }),
